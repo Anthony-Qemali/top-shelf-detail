@@ -195,6 +195,7 @@ footer{background:var(--dark);border-top:1px solid rgba(201,168,76,.12);padding:
 /* ── TOAST ── */
 .toast{position:fixed;bottom:36px;right:36px;background:var(--gold);color:var(--black);padding:15px 26px;font-size:11px;letter-spacing:2px;font-weight:600;transform:translateY(100px);transition:transform .4s;z-index:8000}
 .toast.show{transform:translateY(0)}
+.toast.error{background:#c0392b;color:var(--white)}
 
 /* ── MOBILE ── */
 @media(max-width:900px){
@@ -515,19 +516,19 @@ const GALLERY = [
       </div>
       <div class="bform">
         <div class="frow">
-          <div class="fg"><label>First Name</label><input type="text" id="fn" placeholder="John"></div>
-          <div class="fg"><label>Last Name</label><input type="text" id="ln" placeholder="Smith"></div>
+          <div class="fg"><label>First Name</label><input type="text" id="fn" name="first_name" placeholder="John"></div>
+          <div class="fg"><label>Last Name</label><input type="text" id="ln" name="last_name" placeholder="Smith"></div>
         </div>
-        <div class="fg"><label>Phone Number</label><input type="tel" id="ph" placeholder="(828) 000-0000"></div>
-        <div class="fg"><label>Vehicle (Year, Make, Model)</label><input type="text" id="veh" placeholder="e.g. 2021 Ford F-150"></div>
+        <div class="fg"><label>Phone Number</label><input type="tel" id="ph" name="phone" placeholder="(828) 000-0000"></div>
+        <div class="fg"><label>Vehicle (Year, Make, Model)</label><input type="text" id="veh" name="vehicle" placeholder="e.g. 2021 Ford F-150"></div>
         <div class="fg"><label>Vehicle Type</label>
-          <select id="vtype"><option value="">Select vehicle type</option><option>Sedan or Coupe</option><option>Truck or SUV</option><option>XL Vehicle</option></select></div>
+          <select id="vtype" name="vehicle_type"><option value="">Select vehicle type</option><option>Sedan or Coupe</option><option>Truck or SUV</option><option>XL Vehicle</option></select></div>
         <div class="fg"><label>Service Package</label>
-          <select id="svc"><option value="">Select a package</option><option>Maintenance Detail</option><option>Enhanced Detail</option><option>Signature Detail</option></select></div>
+          <select id="svc" name="service_package"><option value="">Select a package</option><option>Maintenance Detail</option><option>Enhanced Detail</option><option>Signature Detail</option></select></div>
         <div class="fg"><label>Add-Ons (Optional)</label>
-          <select id="ao"><option value="">None</option><option>Clay Bar Treatment</option><option>Interior Extraction</option><option>Hand-Applied Carnauba Wax</option><option>Exterior Trim Restoration</option><option>Engine Bay Detail</option><option>Leather Conditioning Treatment</option><option>Odor Refresh Treatment</option><option>Pet Hair Removal</option></select></div>
-        <div class="fg"><label>Preferred Date &amp; Location</label><input type="text" id="dl" placeholder="e.g. June 10, at my home in Cashiers"></div>
-        <div class="fg"><label>Notes</label><textarea id="notes" placeholder="Any specific concerns, stains, or requests..."></textarea></div>
+          <select id="ao" name="add_ons"><option value="">None</option><option>Clay Bar Treatment</option><option>Interior Extraction</option><option>Hand-Applied Carnauba Wax</option><option>Exterior Trim Restoration</option><option>Engine Bay Detail</option><option>Leather Conditioning Treatment</option><option>Odor Refresh Treatment</option><option>Pet Hair Removal</option></select></div>
+        <div class="fg"><label>Preferred Date &amp; Location</label><input type="text" id="dl" name="date_and_location" placeholder="e.g. June 10, at my home in Cashiers"></div>
+        <div class="fg"><label>Notes</label><textarea id="notes" name="notes" placeholder="Any specific concerns, stains, or requests..."></textarea></div>
         <button class="fsub" onclick="submitForm()">Request a Quote →</button>
         <p class="fnote">We'll follow up by call or text within 24 hours.</p>
       </div>
@@ -657,18 +658,59 @@ function tFaq(btn){
 }
 
 // Form
-function submitForm(){
-  const fn=document.getElementById('fn').value;
-  const ph=document.getElementById('ph').value;
-  const veh=document.getElementById('veh').value;
+async function submitForm(){
+  const fn=document.getElementById('fn').value.trim();
+  const ph=document.getElementById('ph').value.trim();
+  const veh=document.getElementById('veh').value.trim();
   const svc=document.getElementById('svc').value;
-  if(!fn||!ph||!veh||!svc){alert('Please fill in name, phone, vehicle, and service.');return}
-  const t=document.getElementById('toast');
-  t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'),4200);
-  ['fn','ln','ph','veh','vtype','svc','ao','dl','notes'].forEach(id=>{
-    const el=document.getElementById(id);if(el)el.value='';
-  });
+  if(!fn||!ph||!veh||!svc){alert('Please fill in name, phone, vehicle, and service.');return;}
+
+  const btn=document.querySelector('.fsub');
+  const orig=btn.textContent;
+  btn.textContent='Sending…';
+  btn.disabled=true;
+
+  const payload={
+    first_name:fn,
+    last_name:document.getElementById('ln').value.trim(),
+    phone:ph,
+    vehicle:veh,
+    vehicle_type:document.getElementById('vtype').value,
+    service_package:svc,
+    add_ons:document.getElementById('ao').value||'None',
+    date_and_location:document.getElementById('dl').value.trim(),
+    notes:document.getElementById('notes').value.trim()
+  };
+
+  const toast=document.getElementById('toast');
+  function showToast(msg,isError){
+    toast.textContent=msg;
+    toast.classList.toggle('error',isError);
+    toast.classList.add('show');
+    setTimeout(()=>toast.classList.remove('show'),isError?5000:4200);
+  }
+
+  try{
+    const res=await fetch('https://formspree.io/f/xkoerklz',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    if(res.ok){
+      showToast('✓ Request sent — we\'ll be in touch within 24 hours!',false);
+      ['fn','ln','ph','veh','vtype','svc','ao','dl','notes'].forEach(id=>{
+        const el=document.getElementById(id);if(el)el.value='';
+      });
+    }else{
+      const json=await res.json().catch(()=>({}));
+      throw new Error(json.error||'Submission failed');
+    }
+  }catch(err){
+    showToast('✗ Something went wrong. Please call or text us at 828-482-7745.',true);
+  }finally{
+    btn.textContent=orig;
+    btn.disabled=false;
+  }
 }
 
 // Scroll-in observer
